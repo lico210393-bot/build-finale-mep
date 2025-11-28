@@ -1,0 +1,893 @@
+<!doctype html>
+<!--
+  Générateur MEP
+  But: préparer et suivre une Mise En Production simplement.
+  Ce fichier contient:
+  - Une interface de génération (saisie des informations)
+  - Du style (couleurs, disposition)
+  - Un script (fonctionnement, export)
+  Tous les commentaires sont en français pour être accessibles à tous.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur MEP</title>
+<style>
+/* ====== STYLES (couleurs, tailles, espacements, etc.) ====== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+:root{
+  --bg:#f6f7f8; --card:#fff; --txt:#111827; --muted:#6b7280; --line:#e5e7eb; --green:#5ea318; --green-700:#4b7f14; --green-200:#c7e6a3; --green-50:#eef8df; --amber:#f59e0b; --focus-ring:rgba(94,163,24,.35);
+}
+/* mode sombre supprimé */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 "Inter",system-ui,-apple-system,Segoe UI,Roboto,Arial}
+main{max-width:1200px;margin:24px auto;padding:0 16px}
+h1{margin:0 0 10px;font-size:28px}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--green);box-shadow:0 2px 10px rgba(0,0,0,.03);transition:box-shadow .18s ease,border-color .18s ease}
+.card:hover{box-shadow:0 2px 14px rgba(120,190,32,.12)}
+.hd{padding:8px 12px;font-weight:700;background:linear-gradient(#f3f9ea,#ffffff);border-bottom:2px solid var(--green)}
+.hd:hover{background:linear-gradient(#eef8df,#ffffff)}
+.bd{padding:10px 12px}
+/* Ligne horizontale pour aligner les champs et boutons */
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Champs de saisie (texte + zone multi-lignes) */
+.input,.textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.input.empty,.textarea.empty{border-color:var(--green);background:var(--green-50)}
+.input.filled,.textarea.filled{border-color:var(--line);background:#fff}
+.input.empty:hover,.textarea.empty:hover{border-color:var(--green-700)}
+.input.filled:hover,.textarea.filled:hover{border-color:#cbd5e1}
+.input:focus,.textarea:focus,.btn:focus{outline:0}
+.input:focus-visible,.textarea:focus-visible{border-color:var(--green); box-shadow:0 0 0 3px var(--focus-ring)}
+.textarea{min-height:90px;resize:vertical}
+/* Boutons génériques: sobres, avec légère réaction au survol */
+.btn{border:2px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease}
+.btn:hover{background:#f8fafc;border-color:#94a3b8}
+/* Variante "ghost": visuel discret pour les actions secondaires (bordure en pointillé) */
+.btn-ghost{border-style:dashed;background:transparent}
+/* Variante principale (accent vert) */
+.btn-primary{border-color:var(--green)}
+.btn:focus-visible{box-shadow:0 0 0 3px var(--focus-ring); border-color:var(--green)}
+.btn-ghost{background:transparent}
+.btn-primary{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+.btn-primary:hover{background:var(--green-700);border-color:var(--green-700)}
+.small{font-size:12px;color:var(--muted)}
+.sub{color:var(--muted)}
+.status{margin-left:8px;color:var(--muted)}
+
+/* Labels requis */
+.req::after{content:" *"; color:var(--green); font-weight:700}
+
+/* Erreurs */
+.error{color:#b91c1c}
+.input.invalid,.textarea.invalid{border-color:#b91c1c!important; background:#fee2e2!important}
+
+/* Ellipsis utilitaire pour cellules longues */
+.cell-ellipsis{max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Two-column layout */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+@media (max-width:980px){.cols{grid-template-columns:1fr}}
+
+/* Checklist */
+.checklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.check{display:flex;align-items:center;border:1px solid var(--green-200);border-radius:10px;padding:10px 12px;gap:10px;cursor:pointer;user-select:none;background:#fff}
+.check:hover{background:var(--green-50)}
+.check input{width:16px;height:16px;accent-color:var(--green)}
+.check *{pointer-events:none}
+
+.table{width:100%;border-collapse:separate;border-spacing:0}
+.table th,.table td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.table td+td{border-left:1px dashed var(--line)}
+.table tr:hover td+td{border-left-color:rgba(120,190,32,.35)}
+.table thead th{border-bottom:2px solid var(--green)}
+.table tr:hover td:first-child{border-top-left-radius:6px;border-bottom-left-radius:6px}
+.table tr:hover td:last-child{border-top-right-radius:6px;border-bottom-right-radius:6px}
+.table tr:hover td{background:var(--green-50)}
+
+/* Actions fixes en haut droite */
+.export-fab{position:fixed;top:10px;right:12px;z-index:10;display:flex;gap:8px;flex-wrap:wrap}
+
+/* Utilities */
+.mt8{margin-top:8px}
+.mt10{margin-top:10px}
+.mb8{margin-bottom:8px}
+.w160{max-width:160px}
+.sticky8{position:sticky;top:8px}
+
+/* ===== Styles du FICHIER EXPORTÉ ===== */
+.export main{max-width:1200px;margin:24px auto;padding:0 16px}
+.export .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:900px){.export .grid{grid-template-columns:1fr}}
+.export h1{margin:0 0 10px;font-size:28px}
+.export h2{margin:0;font-size:20px}
+.export .muted{color:var(--muted)}
+.export .page{margin-top:16px}
+.export .page-hd{margin:12px 0}
+.export .page-actions{display:flex;gap:8px;align-items:center;margin-top:12px}
+.export .page-actions .spacer{flex:1}
+.export .code{background:#0b1020;color:#e5e7eb;border-radius:12px;border:1px solid #0f172a;padding:12px;overflow:auto;white-space:pre-wrap;max-height:60vh}
+
+/* Bandeau export (sauvegarde) */
+.export .ban{margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.export .ban.warn{background:#fff7ed;border-color:#fde68a}
+.export .ban.ok{background:#ecfdf5;border-color:#d1fae5}
+.export .ban .dot{width:10px;height:10px;border-radius:50%}
+.export .ban.warn .dot{background:var(--amber)}
+.export .ban.ok .dot{background:var(--green)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Générateur MEP</h1>
+
+  <!-- Barre d'actions globale (connexion dossier, export, statut) -->
+  <div class="export-fab">
+    <button id="btn_bind_dir" class="btn" type="button">Connecter le dossier partagé</button>
+    <button id="btn_export" class="btn btn-primary" style="padding:8px 10px" type="button">Télécharger le fichier MEP</button>
+    
+    <span id="status" class="status" role="status" aria-live="polite"></span>
+  </div>
+
+  <div class="cols">
+    <div class="col">
+      <!-- Bloc A : Titre / Date -->
+      <section class="card">
+        <div class="hd">Titre MEP / Date</div>
+        <div class="bd">
+          <div class="row"><label for="glb_title" class="small req" style="min-width:120px">Titre</label><input id="glb_title" class="input" placeholder="Titre MEP" aria-label="Titre de la MEP"></div>
+          <div id="err_title" class="small error" style="display:none">Le titre est requis.</div>
+          <div class="row mt8"><label for="glb_sub" class="small" style="min-width:120px">Sous-titre</label><input id="glb_sub" class="input" placeholder="Date / contexte (optionnel)" aria-label="Date ou contexte"></div>
+        </div>
+      </section>
+
+      <!-- Bloc NEW : Paramétrage -->
+      <section class="card">
+        <div class="hd">Paramétrage</div>
+        <div class="bd">
+          <div class="row">
+            <label for="pm_fix" class="small" style="min-width:80px">Fix</label>
+            <input id="pm_fix" class="input w160" placeholder="Fix (ex: 24.101)" aria-label="Numéro de fix">
+            <label for="pm_link" class="small" style="min-width:80px">Lien</label>
+            <input id="pm_link" class="input" placeholder="Lien (Drive ou autre, https://...)" aria-label="Lien vers ressource">
+            <button id="pm_add" class="btn" type="button">Ajouter</button>
+            <button id="pm_clear" class="btn btn-ghost" type="button">Vider</button>
+          </div>
+          <div class="small mb8">Astuce : laisse le lien vide si besoin (sera affiché sans lien cliquable).</div>
+          <div id="pm_list" class="mt10" aria-live="polite"></div>
+          <div id="err_params" class="small error" style="display:none">Ajoute au moins un paramétrage.</div>
+        </div>
+      </section>
+
+      <!-- Bloc C : Éléments à dupliquer -->
+      <section class="card">
+        <div class="hd">Éléments à dupliquer (LMCOPA)</div>
+        <div class="bd">
+          <div class="row" style="gap:8px;margin-bottom:8px">
+            <button id="dup_preset" class="btn" type="button">Préselection (plus utilisés)</button>
+            <button id="dup_all" class="btn" type="button">Tout sélectionner</button>
+            <button id="dup_none" class="btn btn-ghost" type="button">Tout désélectionner</button>
+          </div>
+          <div id="dup_list" class="checklist" role="group" aria-label="Éléments à dupliquer"></div>
+          <div class="small" style="margin-top:8px">Tu peux cliquer n’importe où sur un item pour (dé)cocher.</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- Bloc B : Nouveaux fix -->
+      <section class="card">
+        <div class="hd">Nouveaux Fixs installés</div>
+        <div class="bd">
+          <div class="row">
+            <label for="nf_input" class="small" style="min-width:80px">Fix</label>
+            <input id="nf_input" class="input w160" placeholder="Fix (ex: 24.101)" aria-label="Numéro de fix">
+            <label for="nf_title" class="small" style="min-width:80px">Intitulé</label>
+            <input id="nf_title" class="input" placeholder="Intitulé (optionnel)" aria-label="Intitulé du fix">
+            <button id="nf_add" class="btn" type="button">Ajouter</button>
+            <button id="nf_clear" class="btn btn-ghost" type="button">Vider</button>
+          </div>
+          <div class="small mb8">Astuce : colle plusieurs fix (un par ligne) ci-dessous puis “Ajouter depuis la zone”.</div>
+          <label for="nf_bulk" class="small">Zone multi-fix</label>
+          <textarea id="nf_bulk" class="textarea" placeholder="24.101&#10;24.203&#10;..."></textarea>
+          <div class="row mt8"><button id="nf_add_bulk" class="btn" type="button">Ajouter depuis la zone</button></div>
+          <div id="nf_list" class="mt10" aria-live="polite"></div>
+          <div id="err_fix" class="small error" style="display:none">Ajoute au moins un fix.</div>
+        </div>
+      </section>
+
+      <!-- Bloc D : Étapes -->
+      <section class="card">
+        <div class="hd">Étapes de MEP</div>
+        <div class="bd">
+          <div class="row"><label for="st_title" class="small" style="min-width:120px">Nom</label><input id="st_title" class="input" placeholder="Nom de l’étape" aria-label="Nom de l’étape"></div>
+          <div class="row mt8"><label for="st_cmds" class="small" style="min-width:120px">Commandes</label><textarea id="st_cmds" class="textarea" placeholder="Commandes / texte (markdown autorisé)" aria-label="Commandes ou texte"></textarea></div>
+          <div class="row" style="margin-top:8px">
+            <button id="st_add" class="btn" type="button">Ajouter l’étape</button>
+            <button id="st_import_md" class="btn" type="button">Importer Markdown (.md)</button>
+            <input id="st_import_input" type="file" accept=".md,text/markdown,text/plain" style="display:none">
+          </div>
+          <div id="steps" class="mt10" aria-live="polite"></div>
+          <div id="err_steps" class="small error" style="display:none">Ajoute au moins une étape.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]));
+const setStatus = m => { const el=$('#status'); if(el) el.textContent=m||''; setTimeout(()=>{ if(el && el.textContent===m) el.textContent=''; }, 2500); };
+
+// ===== State =====
+// Ces variables conservent ce que vous saisissez dans l'interface avant export.
+let NEW_FIXES = []; // {fix, title}
+let DUP = [];       // {id,label,used,checked}
+let STEPS = [];     // {title,cmds}
+let PARAMS = [];    // {fix, link}
+
+// Handle du dossier partagé (File System Access API) + persistance IDB
+let DIR_HANDLE = null;
+
+// 6 présélectionnés (incluant Procedure & Traduction). Message est présent (non présélectionné).
+const DUP_DEFAULT = [
+  {id:'Constante', label:'Constante', used:true, checked:true},
+  {id:'Matrice de paramétrage', label:'Matrice de paramétrage', used:true, checked:true},
+  {id:'PAPG (paramétrage programme)', label:'PAPG (paramétrage programme)', used:true, checked:true},
+  {id:'Programme Spe', label:'Programme Spe', used:true, checked:true},
+  {id:'Procedure', label:'Procedure', used:true, checked:true},
+  {id:'Traduction', label:'Traduction', used:true, checked:true},
+  {id:'Agent', label:'Agent', used:false, checked:false},
+  {id:'Dashboard', label:'Dashboard', used:false, checked:false},
+  {id:'vue_equipe', label:'vue_equipe', used:false, checked:false},
+  {id:'vue_groupe', label:'vue_groupe', used:false, checked:false},
+  {id:'Information complémentaire', label:'Information complémentaire', used:false, checked:false},
+  {id:'Matrice (Old)', label:'Matrice (Old)', used:false, checked:false},
+  {id:'Selection courante', label:'Selection courante', used:false, checked:false},
+  {id:'Vue variable', label:'Vue variable', used:false, checked:false},
+  {id:'prog_req', label:'prog_req', used:false, checked:false},
+  {id:'fav_util', label:'fav_util', used:false, checked:false},
+  {id:'Epuration', label:'Epuration', used:false, checked:false},
+  {id:'tri_mission', label:'tri_mission', used:false, checked:false},
+  {id:'Travaux soumis', label:'Travaux soumis', used:false, checked:false},
+  {id:'Inventaire', label:'Inventaire', used:false, checked:false},
+  {id:'gmp', label:'gmp', used:false, checked:false},
+  {id:'files', label:'files', used:false, checked:false},
+  {id:'par_env', label:'par_env', used:false, checked:false},
+  {id:'mot_non_prl', label:'mot_non_prl', used:false, checked:false},
+  {id:'Famille de commentaire', label:'Famille de commentaire', used:false, checked:false},
+  {id:'lockers', label:'lockers', used:false, checked:false},
+  {id:'bandeau', label:'bandeau', used:false, checked:false},
+  {id:'evenement', label:'evenement', used:false, checked:false},
+  {id:'Atelier', label:'Atelier', used:false, checked:false},
+  {id:'Grille procedure', label:'Grille procedure', used:false, checked:false},
+  {id:'Message', label:'Message', used:false, checked:false}
+];
+
+/* ====== IndexedDB (pour mémoriser le dossier choisi) ======
+   Pourquoi: éviter de redemander l'autorisation du dossier à chaque fois.
+   Comment: on stocke un "handle" (pointeur vers le dossier) dans IndexedDB.
+*/
+const DB_NAME = 'mep_builder_fs';
+const STORE = 'handles';
+
+// Ouvre/crée la base de données locale utilisée pour mémoriser le dossier
+function idbOpen(){
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = e=>{
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+    };
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+// Enregistre la référence du dossier choisi dans la base locale (si autorisé)
+async function saveDirHandle(handle){
+  try{
+    const db = await idbOpen();
+    const tx = db.transaction(STORE,'readwrite');
+    tx.objectStore(STORE).put(handle, 'exportDir');
+    return await tx.complete;
+  }catch(e){/* noop */}
+}
+// Récupère la référence du dossier si elle existe déjà (pour réutiliser la connexion)
+async function loadDirHandle(){
+  try{
+    const db = await idbOpen();
+    return await new Promise((res,rej)=>{
+      const tx = db.transaction(STORE,'readonly');
+      const req = tx.objectStore(STORE).get('exportDir');
+      req.onsuccess = ()=>res(req.result||null);
+      req.onerror = ()=>rej(req.error);
+    });
+  }catch(e){ return null; }
+}
+
+// Vérifie/demande la permission d'accès au dossier (lecture/écriture)
+async function verifyPerm(handle, mode='readwrite'){
+  if(!handle) return false;
+  const opts = { mode };
+  if (await handle.queryPermission(opts) === 'granted') return true;
+  return (await handle.requestPermission(opts)) === 'granted';
+}
+
+// Ouvre le sélecteur de dossier pour se connecter au dossier partagé
+async function bindDirectory(){
+  if(!window.showDirectoryPicker){
+    setStatus('Navigateur non supporté pour le dépôt direct.'); return;
+  }
+  try{
+    const h = await window.showDirectoryPicker();
+    const ok = await verifyPerm(h, 'readwrite');
+    if(!ok){ setStatus('Permission refusée'); return; }
+    DIR_HANDLE = h;
+    await saveDirHandle(h);
+    $('#btn_bind_dir').textContent = 'Dossier connecté ✓';
+    setStatus('Dossier partagé connecté ✅');
+  }catch(e){
+    if(e && e.name === 'AbortError') return; // user cancel
+    setStatus('Impossible de connecter le dossier.');
+  }
+}
+
+// Au chargement: si on a déjà l'autorisation, rétablit la connexion au dossier
+async function restoreDirectoryIfPossible(){
+  if(!window.showDirectoryPicker) return;
+  const h = await loadDirHandle();
+  if(h && await verifyPerm(h,'readwrite')){
+    DIR_HANDLE = h;
+    const b = $('#btn_bind_dir'); if(b) b.textContent = 'Dossier connecté ✓';
+  }
+}
+
+/* ===== Renderers =====
+   Ces fonctions traduisent l'état (tableaux JS) en HTML visible dans la page.
+*/
+// Affiche la liste des nouveaux fixs saisis
+function renderNewFixes(){
+  const wrap = $('#nf_list'); if(!wrap) return;
+  if(!NEW_FIXES.length){ wrap.innerHTML = '<div class="sub">— Aucun fix ajouté —</div>'; return; }
+  let t = '<table class="table"><thead><tr><th style="width:140px">Fix</th><th>Intitulé</th><th style="width:90px"></th></tr></thead><tbody>';
+  NEW_FIXES.forEach((r,i)=>{
+    t += `<tr><td>${esc(r.fix||'')}</td><td>${esc(r.title||'')}</td>
+    <td><button class="btn btn-ghost" data-i="${i}" data-action="del">Supprimer</button></td></tr>`;
+  });
+  t += '</tbody></table>';
+  wrap.innerHTML = t;
+  wrap.querySelectorAll('button[data-action="del"]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ const i=+btn.dataset.i; if(!isNaN(i)){ NEW_FIXES.splice(i,1); renderNewFixes(); } });
+  });
+}
+
+// Affiche la liste des couples (Fix, Lien). Le lien est cliquable et le texte long tronqué.
+function renderParams(){
+  const wrap = $('#pm_list'); if(!wrap) return;
+  if(!PARAMS.length){ wrap.innerHTML = '<div class="sub">— Aucun paramétrage renseigné —</div>'; return; }
+  let t = '<table class="table"><thead><tr><th style="width:140px">Fix</th><th>Lien</th><th style="width:90px"></th></tr></thead><tbody>';
+  PARAMS.forEach((r,i)=>{
+    const l = String(r.link||'').trim();
+    const isUrl = /^https?:\/\//i.test(l);
+    const cell = isUrl ? `<a href="${esc(l)}" target="_blank" rel="noopener">Lien</a>` : `<span class="cell-ellipsis">${esc(l)}</span>`;
+    t += `<tr><td>${esc(r.fix||'')}</td><td>${cell}</td>
+    <td><button class="btn btn-ghost" data-i="${i}" data-action="del">Supprimer</button></td></tr>`;
+  });
+  t += '</tbody></table>';
+  wrap.innerHTML = t;
+  wrap.querySelectorAll('button[data-action="del"]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ const i=+btn.dataset.i; if(!isNaN(i)){ PARAMS.splice(i,1); renderParams(); } });
+  });
+}
+
+// Affiche la grille de cases à cocher pour les éléments à dupliquer
+function renderDup(){
+  const wrap = $('#dup_list'); if(!wrap) return;
+  wrap.innerHTML = '';
+  DUP.forEach((it, i)=>{
+    const el = document.createElement('label');
+    el.className = 'check';
+    el.innerHTML = `<input type="checkbox" ${it.checked?'checked':''} data-i="${i}"><span class="lbl">${esc(it.label)}</span>`;
+    const cb = el.querySelector('input');
+    cb.addEventListener('change', (e)=>{ DUP[i].checked = e.target.checked; });
+    el.addEventListener('click', (e)=>{ e.preventDefault(); cb.checked = !cb.checked; DUP[i].checked = cb.checked; });
+    wrap.appendChild(el);
+  });
+}
+
+// Affiche le tableau des étapes (avec actions monter, descendre, supprimer)
+function renderSteps(){
+  const wrap = $('#steps'); if(!wrap) return;
+  if(!STEPS.length){ wrap.innerHTML='<div class="sub">— Aucune étape —</div>'; return; }
+  let out = '<div class="table-wrap"><table class="table"><thead><tr><th style="width:36px">#</th><th>Nom</th><th>Commandes</th><th style="width:140px"></th></tr></thead><tbody>';
+  STEPS.forEach((s,i)=>{
+    out += `<tr>
+      <td>${i+1}</td>
+      <td><strong>${esc(s.title||'')}</strong></td>
+      <td><pre style="white-space:pre-wrap;margin:0">${esc(s.cmds||'')}</pre></td>
+      <td>
+        <button class="btn btn-ghost" data-i="${i}" data-action="up">▲</button>
+        <button class="btn btn-ghost" data-i="${i}" data-action="down">▼</button>
+        <button class="btn btn-ghost" data-i="${i}" data-action="del">Suppr</button>
+      </td>
+    </tr>`;
+  });
+  out += '</tbody></table></div>';
+  wrap.innerHTML = out;
+  wrap.querySelectorAll('button').forEach(b=>{
+    const i = +b.dataset.i, act = b.dataset.action;
+    b.onclick = () => {
+      if(act==='del'){ STEPS.splice(i,1); }
+      if(act==='up' && i>0){ const t=STEPS[i-1]; STEPS[i-1]=STEPS[i]; STEPS[i]=t; }
+      if(act==='down' && i<STEPS.length-1){ const t=STEPS[i+1]; STEPS[i+1]=STEPS[i]; STEPS[i]=t; }
+      renderSteps();
+    };
+  });
+}
+
+/* ===== Import Markdown → étapes =====
+   Objectif: transformer un fichier .md en étapes.
+   Règle: chaque titre de niveau 2 (## Titre) devient une étape.
+*/
+// Convertit un texte Markdown en blocs {title, cmds}
+function parseMarkdownToSteps(txt){
+  // Découpe par titres de niveau 2 : ## Titre
+  const lines = (txt||'').replace(/\r\n/g,'\n').split('\n');
+  let blocks = [], cur = null;
+  for(const line of lines){
+    const m = line.match(/^##\s+(.*)$/);
+    if(m){
+      if(cur) blocks.push(cur);
+      cur = {title:m[1].trim(), body:[]};
+    }else{
+      if(!cur){ cur = {title:'Introduction', body:[]}; }
+      cur.body.push(line);
+    }
+  }
+  if(cur) blocks.push(cur);
+  return blocks
+    .map(b => ({title:b.title, cmds:b.body.join('\n').trim()}))
+    .filter(b => (b.title || b.cmds));
+}
+
+/* ===== Export (fichier à suivre)
+   Construit un fichier HTML autonome pour réaliser la MEP.
+   Contenu: récapitulatif, étapes, barre d'actions, sauvegarde de progression.
+*/
+function buildHtml({title, sub, newFixes, dup, steps, params}){
+  const escHtml = esc;
+  const fixes = Array.isArray(newFixes) ? newFixes : [];
+  const dups  = Array.isArray(dup) ? dup : [];
+  const stps  = Array.isArray(steps) ? steps : [];
+  const prs   = Array.isArray(params) ? params : [];
+  // Horodatage de génération pour la traçabilité
+  const genAt = new Date().toLocaleString('fr-FR');
+
+  // Prépare la liste des fix sous forme HTML
+  const fixesHtml = fixes.length
+    ? '<ul>' + fixes.map(x =>
+        '<li><strong>'+escHtml(x.fix||'')+'</strong>'+(x.title? ' — '+escHtml(x.title):'')+'</li>'
+      ).join('') + '</ul>'
+    : '<div class="muted">— Aucun fix renseigné —</div>';
+
+  // Prépare la liste des éléments à dupliquer (peut être vide)
+  const dupHtml = dups.length
+    ? '<ul>' + dups.map(x => '<li>'+escHtml(x)+'</li>').join('') + '</ul>'
+    : '<div class="muted">— Aucune sélection —</div>';
+
+  // Prépare la liste des paramétrages (fix + lien)
+  const paramsHtml = prs.length
+    ? '<ul>' + prs.map(x => {
+        const f = escHtml(x.fix||'');
+        const l = String(x.link||'').trim();
+        const isUrl = /^https?:\/\//i.test(l);
+        const linkHtml = l && isUrl ? ' — <a href="'+escHtml(l)+'" target="_blank" rel="noopener">Lien</a>' : (l ? ' — '+escHtml(l) : '');
+        return '<li><strong>'+f+'</strong>'+linkHtml+'</li>';
+      }).join('') + '</ul>'
+    : '<div class="muted">— Aucun paramétrage —</div>';
+
+  let stepPages = '';
+  for(let i=0;i<stps.length;i++){
+    const s = stps[i] || {};
+    const n = i+1;
+    stepPages +=
+      '<section class="page step-page" data-step="'+n+'" hidden>\n' +
+      '  <header class="page-hd">\n' +
+      '    <div class="kicker">Étape '+n+' / '+stps.length+'</div>\n' +
+      '    <h2>'+(s.title ? escHtml(s.title) : ('Étape '+n))+'</h2>\n' +
+      '  </header>\n' +
+      '  <article class="card">\n' +
+      '    <div class="hd">Commandes</div>\n' +
+      '    <div class="bd">\n' +
+      '      <pre class="code" id="code_'+n+'"><code>'+escHtml(s.cmds||'')+'</code></pre>\n' +
+      '      <div class="row" style="margin-top:10px">\n' +
+      '        <button class="btn" data-action="copy" data-step="'+n+'">Copier</button>\n' +
+      '      </div>\n' +
+      '    </div>\n' +
+      '  </article>\n' +
+      '  <footer class="page-actions">\n' +
+      '    <button class="btn" data-action="prev" data-step="'+n+'">Étape précédente</button>\n' +
+      '    <div class="spacer"></div>\n' +
+      '    <button class="btn btn-primary" data-action="next" data-step="'+n+'" style="display:none">Étape suivante</button>\n' +
+      '    <button class="btn" data-action="done" data-step="'+n+'">Étape terminée</button>\n' +
+      '  </footer>\n' +
+      '</section>\n';
+  }
+
+  const css =
+    '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap");\n' +
+    // Variables et couleurs du thème pour le fichier exporté
+    ':root{--green:#5ea318;--green-700:#4b7f14;--green-50:#eef8df;--line:#e5e7eb;--focus-ring:rgba(94,163,24,.35);--muted:#6b7280}\n' +
+    '.export .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}\n' +
+    '@media (max-width:900px){.export .grid{grid-template-columns:1fr}}\n' +
+    '.export .muted{color:var(--muted)}\n' +
+    '.export .page{margin-top:16px}\n' +
+    '.export .page-hd{margin:12px 0}\n' +
+    '.export .page-actions{display:flex;gap:8px;align-items:center;margin-top:12px}\n' +
+    '.export .page-actions .spacer{flex:1}\n' +
+    '.card{background:#fff;border:1px solid var(--green);border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.03);transition:box-shadow .18s ease,border-color .18s ease}\n' +
+    '.card:hover{box-shadow:0 2px 14px rgba(120,190,32,.12)}\n' +
+    '.hd{padding:8px 12px;font-weight:700;background:linear-gradient(#f3f9ea,#ffffff);border-bottom:2px solid var(--green)}\n' +
+    '.hd:hover{background:linear-gradient(#eef8df,#ffffff)}\n' +
+    '.bd{padding:10px 12px}\n' +
+    '.btn{border:2px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease}\n' +
+    '.btn:hover{background:#f8fafc;border-color:#94a3b8}\n' +
+    '.btn-ghost{border-style:dashed;background:transparent}\n' +
+    '.btn-primary{border-color:var(--green)}\n' +
+    '.btn:focus{outline:0}\n' +
+    '.btn:focus-visible{box-shadow:0 0 0 3px var(--focus-ring); border-color:var(--green)}\n' +
+    '.btn-primary{background:var(--green);border-color:var(--green);color:#fff}\n' +
+    '.btn-primary:hover{background:var(--green-700);border-color:var(--green-700)}\n' +
+    '.kicker{color:var(--muted);font-size:12px}\n' +
+    '.code{background:#0b1020;color:#e5e7eb;border-radius:12px;border:1px solid #0f172a;padding:12px;overflow:auto;white-space:pre-wrap;max-height:60vh}\n' +
+    'ul{margin:8px 0 0 18px}\n' +
+    'main{max-width:1200px;margin:24px auto;padding:0 16px;font-family:"Inter",system-ui,-apple-system,Segoe UI,Roboto,Arial}\n' +
+    'h1{margin:0 0 10px;font-size:28px}\n' +
+    '.status{margin-left:8px;color:var(--muted)}\n' +
+    '.input{border:1px solid var(--green);border-radius:10px;padding:8px 10px;background:var(--green-50)}\n' +
+    '.input:hover{border-color:var(--green-700)}\n' +
+    '.input:focus{outline:0}\n' +
+    '.input:focus-visible{border-color:var(--green); box-shadow:0 0 0 3px var(--focus-ring)}\n' +
+    '.table thead th{border-bottom:2px solid var(--green)}\n' +
+    '.table tr:hover td:first-child{border-top-left-radius:6px;border-bottom-left-radius:6px}\n' +
+    '.table tr:hover td:last-child{border-top-right-radius:6px;border-bottom-right-radius:6px}\n' +
+    '.ban{margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}\n' +
+    '.table tr:hover td{background:var(--green-50)}\n';
+  // Print styles
+  const printCss = '@media print{ .export-fab, .page-actions button, #auto_banner { display:none !important } .card{box-shadow:none} body{background:#fff} .export-footer{position:fixed;bottom:8px;left:16px;right:16px} }';
+
+  // === JS de l'export avec Option A + bandeau & garde-fou avant fermeture
+  // Données MEP pour le compte rendu
+  const mepData = {
+    title: escHtml(title||''),
+    sub: escHtml(sub||''),
+    fixes: fixes,
+    dups: dups,
+    params: prs,
+    steps: stps
+  };
+  
+  const js =
+    '(function(){\n' +
+    '  // Nombre total d\'étapes dans l\'export\n' +
+    '  var total = '+stps.length+';\n' +
+    '  // Données MEP pour génération compte rendu\n' +
+    '  var MEP_DATA = '+JSON.stringify(mepData)+';\n' +
+    '  // Raccourcis pour sélectionner des éléments dans la page\n' +
+    '  var $ = function(s){return document.querySelector(s)};\n' +
+    '  var $$ = function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};\n' +
+    '  // Affiche un petit message d\'information en haut\n' +
+    '  function setStatus(m){ var el=$("#me_status"); if(!el) return; el.textContent=m||""; setTimeout(function(){ if(el.textContent===m) el.textContent=""; }, 2500); }\n' +
+    '  var pageTitle=(document.querySelector("h1")?.innerText||"MEP").trim();\n' +
+    '  function slug(s){ return (s||"MEP").replace(/[^\\p{L}\\p{N}_\\-. ]+/gu,"").replace(/\\s+/g,"_").slice(0,80); }\n' +
+    '  var base=slug(pageTitle);\n' +
+    '  var state={ current:0, done:Array(total).fill(false) };\n' +
+    '  var STORAGE_KEY = "mep_progress_"+base; var DIR_HANDLE=null; var DB="mep_export_fs", STORE="handles"; var dirty=false;\n' +
+    '  function buildPayload(){ return {version:1,stepsTotal:total,done:state.done.slice(),current:state.current,updatedAt:new Date().toISOString()}; }\n' +
+    '  function saveLocal(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPayload())); }catch(e){} }\n' +
+    '  function loadLocal(){ try{ var t=localStorage.getItem(STORAGE_KEY); return t? JSON.parse(t): null; }catch(e){ return null; } }\n' +
+    '  function clearLocal(){ try{ localStorage.removeItem(STORAGE_KEY); }catch(e){} }\n' +
+    '  function idbOpen(){ return new Promise(function(res,rej){ var r=indexedDB.open(DB,1); r.onupgradeneeded=function(e){ var db=e.target.result; if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE); }; r.onsuccess=function(){res(r.result)}; r.onerror=function(){rej(r.error)}; }); }\n' +
+    '  async function saveDirHandle(h){ try{ var db=await idbOpen(); var tx=db.transaction(STORE,"readwrite"); tx.objectStore(STORE).put(h,"progressDir"); return await tx.complete;}catch(e){} }\n' +
+    '  async function loadDirHandle(){ try{ var db=await idbOpen(); return await new Promise(function(res,rej){ var tx=db.transaction(STORE,"readonly"); var rq=tx.objectStore(STORE).get("progressDir"); rq.onsuccess=function(){res(rq.result||null)}; rq.onerror=function(){rej(rq.error)}; }); }catch(e){ return null; } }\n' +
+    '  async function verifyPerm(h,mode){ if(!h) return false; var opt={mode:mode||"readwrite"}; if(await h.queryPermission(opt)==="granted") return true; return (await h.requestPermission(opt))==="granted"; }\n' +
+    '  async function ensureDir(){ if(!window.showDirectoryPicker) return null; if(DIR_HANDLE && await verifyPerm(DIR_HANDLE,"readwrite")) return DIR_HANDLE; var h=await loadDirHandle(); if(h && await verifyPerm(h,"readwrite")){ DIR_HANDLE=h; return h;} return null; }\n' +
+    '  async function pickDir(){ try{ if(!window.showDirectoryPicker) return null; var h=await window.showDirectoryPicker(); var ok=await verifyPerm(h,"readwrite"); if(!ok) return null; DIR_HANDLE=h; await saveDirHandle(h); setStatus("Dossier connecté ✅"); return h; }catch(e){ return null; } }\n' +
+    '  async function writeFileJSON(h,name,data){ const fh=await h.getFileHandle(name,{create:true}); const w=await fh.createWritable(); await w.write(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})); await w.close(); }\n' +
+    '  async function readFileJSON(h,name){ try{ const fh=await h.getFileHandle(name,{create:false}); const f=await fh.getFile(); const t=await f.text(); return JSON.parse(t);}catch(e){return null;} }\n' +
+    '  function applyPayload(p){ if(!p) return; try{ if(Array.isArray(p.done) && p.done.length===total){ for(var i=0;i<total;i++){ state.done[i] = !!(state.done[i] || p.done[i]); } } if(typeof p.current==="number"){ state.current = Math.max(state.current||0, p.current||0); } }catch(e){} }\n' +
+    '  async function saveProgress(){ try{ var payload=buildPayload(); var fname=base+".progress.json"; var url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"})); var a=Object.assign(document.createElement("a"),{href:url,download:fname,rel:"noopener"}); document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); setStatus("Progression téléchargée 💾"); dirty=false; }catch(e){ console.error(e); setStatus("Erreur sauvegarde"); } }\n' +
+    '  async function loadProgress(){ try{ var inp=document.createElement("input"); inp.type="file"; inp.accept=".json,application/json"; inp.onchange=async function(){ var f=inp.files&&inp.files[0]; if(!f) return; try{ var t=await f.text(); var d=JSON.parse(t); applyPayload(d); var next=state.done.indexOf(false); show(next<0? total+1 : next+1); setStatus("Progression chargée ✅"); }catch(e){ setStatus("JSON invalide"); } }; inp.click(); }catch(e){ console.error(e); setStatus("Aucune progression trouvée"); } }\n' +
+    '  function wire(){ var page=document.querySelector(".step-page:not([hidden])"); if(!page) return; var i=+page.getAttribute("data-step"); var bPrev=page.querySelector("[data-action=\\"prev\\"]"); var bNext=page.querySelector("[data-action=\\"next\\"]"); var bDone=page.querySelector("[data-action=\\"done\\"]"); var bCopy=page.querySelector("[data-action=\\"copy\\"]"); if(bPrev){ bPrev.disabled=(i<=1); bPrev.onclick=function(){show(i-1)} } var isDone=!!state.done[i-1]; if(bNext){ bNext.style.display = isDone ? "" : "none"; bNext.onclick=function(){ if(i<total) show(i+1); else show(total+1);} } if(bDone){ bDone.textContent=isDone? "Étape terminée ✓":"Étape terminée"; bDone.onclick=async function(){ state.done[i-1]=true; wire(); dirty=true; saveLocal(); try{ var h=await ensureDir(); if(h){ await writeFileJSON(h, base+".progress.json", buildPayload()); setStatus("Progression partagée sauvegardée ✅"); } else { setStatus("Progression sauvegardée ✅"); } }catch(e){ setStatus("Progression locale sauvegardée ✅"); } setTimeout(function(){ if(bNext) bNext.focus(); }, 0); } } if(bCopy){ bCopy.onclick=function(){ var el=document.getElementById("code_"+i); var txt=el? el.innerText:""; navigator.clipboard.writeText(txt||"").then(function(){bCopy.textContent="Copié ✓"; setTimeout(function(){bCopy.textContent="Copier"},1200)}, function(){bCopy.textContent="Échec copie"; setTimeout(function(){bCopy.textContent="Copier"},1200)}); } } }\n' +
+    '  function show(i){ $$(".page").forEach(function(p){p.hidden=true}); if(i===0){$("[data-step=\\"0\\"]").hidden=false;} else if(i>0 && i<=total){$("[data-step=\\""+i+"\\"]").hidden=false;} else {$("[data-step=\\"done\\"]").hidden=false;} state.current=i; wire(); }\n' +
+    '  function wireTopBar(){ var bBind=$("#me_bind"); if(bBind){ bBind.onclick= async function(){ await pickDir(); }; } var bLoad=$("#me_load"); if(bLoad){ bLoad.onclick=async function(){ var h=await ensureDir(); if(!h){ setStatus("Connecte un dossier."); return;} var d=await readFileJSON(h, base+".progress.json"); if(d){ applyPayload(d); var next=state.done.indexOf(false); show(next<0? total+1 : next+1); setStatus("Progression partagée chargée ✅"); } else { setStatus("Aucune progression partagée"); } }; } var bSave=$("#me_save"); if(bSave){ bSave.onclick=async function(){ var h=await ensureDir(); if(!h){ setStatus("Connecte un dossier."); return;} await writeFileJSON(h, base+".progress.json", buildPayload()); setStatus("Progression partagée sauvegardée ✅"); }; } }\n' +
+    '  // Fonction pour générer le compte rendu PDF avec le même style\n' +
+    '  async function generateReport(){ try{ var h=await ensureDir(); if(!h){ setStatus("Connecte un dossier pour générer le compte rendu."); return; } setStatus("Génération du PDF..."); var now=new Date().toLocaleString("fr-FR"); var pdf=new window.jspdf.jsPDF("p","mm","a4"); var pageW=pdf.internal.pageSize.getWidth(); var pageH=pdf.internal.pageSize.getHeight(); var margin=15; var y=margin; var lineH=6; var green="#5ea318"; var darkGreen="#4b7f14"; var lightGreen="#eef8df"; var gray="#6b7280"; var black="#111827"; function addText(txt,size,style,color,maxW){ pdf.setFontSize(size); pdf.setTextColor(color||black); if(style==="bold") pdf.setFont("helvetica","bold"); else if(style==="italic") pdf.setFont("helvetica","italic"); else pdf.setFont("helvetica","normal"); var lines=pdf.splitTextToSize(txt,maxW||pageW-2*margin); pdf.text(lines,margin,y); y+=lines.length*lineH; } function addBox(){ pdf.setDrawColor(green); pdf.setLineWidth(0.5); pdf.rect(margin,y-4,pageW-2*margin,0,"S"); y+=2; } function checkPage(){ if(y>pageH-margin){ pdf.addPage(); y=margin; return true; } return false; } addText("COMPTE RENDU MEP",18,"bold",green); y+=2; pdf.setDrawColor(green); pdf.setFillColor(247,249,234); pdf.roundedRect(margin,y,pageW-2*margin,25,3,3,"FD"); y+=6; addText("Informations générales",11,"bold",darkGreen); y+=1; addText("Titre: "+MEP_DATA.title,10,"normal",black); if(MEP_DATA.sub){ addText("Contexte: "+MEP_DATA.sub,10,"normal",black); } addText("Généré le: "+now,10,"normal",gray); y+=4; checkPage(); addText("Nouveaux Fixs Installés",14,"bold",green); addBox(); if(MEP_DATA.fixes.length>0){ MEP_DATA.fixes.forEach(function(f){ checkPage(); addText("• "+f.fix+(f.title?" — "+f.title:""),10,"normal",black); }); }else{ addText("Aucun fix renseigné",10,"italic",gray); } y+=4; checkPage(); addText("Éléments Dupliqués (LMCOPA)",14,"bold",green); addBox(); if(MEP_DATA.dups.length>0){ var x=margin; MEP_DATA.dups.forEach(function(d){ checkPage(); var w=pdf.getTextWidth(d)+6; if(x+w>pageW-margin){ x=margin; y+=7; } pdf.setFillColor(238,248,223); pdf.setDrawColor(green); pdf.roundedRect(x,y-4,w,6,2,2,"FD"); pdf.setTextColor(darkGreen); pdf.setFontSize(9); pdf.text(d,x+3,y); x+=w+3; }); y+=8; }else{ addText("Aucun élément sélectionné",10,"italic",gray); y+=2; } checkPage(); addText("Paramétrage",14,"bold",green); addBox(); if(MEP_DATA.params.length>0){ MEP_DATA.params.forEach(function(p){ checkPage(); addText("• "+p.fix+(p.link?" — "+p.link:""),10,"normal",black); }); }else{ addText("Aucun paramétrage",10,"italic",gray); } y+=4; checkPage(); addText("Étapes Réalisées",14,"bold",green); addBox(); if(MEP_DATA.steps.length>0){ MEP_DATA.steps.forEach(function(s,i){ checkPage(); y+=2; addText((i+1)+". "+s.title,12,"bold",black); if(s.cmds){ y+=2; pdf.setFillColor(11,16,32); pdf.setDrawColor(15,23,42); pdf.roundedRect(margin,y-3,pageW-2*margin,Math.min(s.cmds.split("\\n").length*5+6,40),2,2,"FD"); pdf.setTextColor(229,231,235); pdf.setFontSize(9); pdf.setFont("courier","normal"); var cmdLines=pdf.splitTextToSize(s.cmds,pageW-2*margin-4); var maxLines=6; cmdLines.slice(0,maxLines).forEach(function(line,idx){ pdf.text(line,margin+2,y+idx*4); }); if(cmdLines.length>maxLines){ pdf.text("...",margin+2,y+maxLines*4); } y+=Math.min(cmdLines.length,maxLines)*4+6; pdf.setFont("helvetica","normal"); } y+=2; }); }else{ addText("Aucune étape",10,"italic",gray); } y+=6; if(y>pageH-20){ pdf.addPage(); y=margin; } pdf.setDrawColor(gray); pdf.setLineWidth(0.3); pdf.line(margin,y,pageW-margin,y); y+=6; pdf.setTextColor(gray); pdf.setFontSize(9); pdf.text("Compte rendu généré automatiquement par le Générateur MEP",pageW/2,y,{align:"center"}); var pdfBlob=pdf.output("blob"); var fname=base+"_compte_rendu.pdf"; var fh=await h.getFileHandle(fname,{create:true}); var wr=await fh.createWritable(); await wr.write(pdfBlob); await wr.close(); setStatus("Compte rendu PDF généré ✅"); dirty=false; }catch(e){ console.error(e); setStatus("Erreur: "+(e.message||"inconnue")); } }\n' +
+    '  // Bandeau : sauvegarde auto inactive/active\n' +
+    '  function toggleBanner(){ var el=$("#auto_banner"); if(!el) return; if(DIR_HANDLE){ el.className="ban ok"; el.innerHTML=\'<span class="dot"></span><strong>Sauvegarde auto active</strong> — les étapes terminées sont écrites dans le dossier connecté.\'; } else { el.className="ban warn"; el.innerHTML=\'<span class="dot"></span><strong>Sauvegarde auto inactive</strong> — connectez un dossier pour éviter de perdre la progression.\'; } }\n' +
+    '  window.addEventListener("beforeunload", function(e){ if(dirty){ e.preventDefault(); e.returnValue=""; } });\n' +
+    '  var start=$("#btn_start"); if(start) start.onclick=function(){ if(total<=0){ setStatus("Aucune étape dans cet export."); return; } show(1); };\n' +
+    '  document.addEventListener("click", function(ev){ var t=ev.target; if(t && t.id==="btn_reset"){ state={ current:0, done:Array(total).fill(false)}; dirty=false; clearLocal(); (async function(){ var h=await ensureDir(); if(h){ try{ await writeFileJSON(h, base+".progress.json", buildPayload()); }catch(e){} } })(); show(0); setStatus("Progression réinitialisée"); } else if(t && t.id==="btn_generate_report"){ generateReport(); } });\n' +
+    '  (function(){ wireTopBar(); (async function(){ var h=await ensureDir(); if(h){ try{ var d=await readFileJSON(h, base+".progress.json"); if(d){ applyPayload(d); var next=state.done.indexOf(false); show(next<0? total+1 : next+1); setStatus("Progression partagée chargée ✅"); return; } }catch(e){} } var data=loadLocal(); if(data){ try{ '+
+    'applyPayload(data); var next=state.done.indexOf(false); show(next<0? total+1 : next+1); setStatus("Progression chargée ✅");'+
+    ' }catch(e){ show(0); } } else { show(0); } })(); })();\n' +
+    '})();\n';
+
+  let out = '';
+  out += '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n';
+  out += '<title>'+escHtml(title||'MEP')+'</title>\n';
+  out += '<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></scr'+'ipt>\n';
+  out += '<style>\n'+css+'\n'+printCss+'\n</style>\n</head>\n<body class="export">\n<main>\n';
+
+  // top toolbar (Option A)
+  out += '<div class="export-fab sticky8" style="display:flex;gap:8px;flex-wrap:wrap;z-index:5">';
+  out += '  <button class="btn" id="me_bind">Connecter le dossier</button>';
+  out += '  <button class="btn" id="me_load">Charger progression</button>';
+  out += '  <button class="btn btn-primary" id="me_save">Sauvegarder progression</button>';
+  out += '  <span id="me_status" class="status"></span>';
+  out += '</div>';
+
+  // bandeau supprimé (pas de connexion dossier dans l'export)
+
+  out += '<section class="page overview" data-step="0">\n';
+  out += '  <header style="display:flex;align-items:center;gap:10px">';
+  out += '    <h1 style="margin:0">'+escHtml(title||'MEP')+'</h1>';
+  out += '  </header>\n';
+  if(sub){ out += '  <div class="muted" style="margin-bottom:10px">'+escHtml(sub)+'</div>\n'; }
+  // Mode d'emploi rapide pour les utilisateurs
+  out += '  <article class="card" style="margin:12px 0"><div class="hd">Mode d\'emploi</div><div class="bd">';
+  out += '    <ol class="small" style="margin:0 0 0 18px">';
+  out += '      <li>Si besoin, cliquez sur <strong>Connecter le dossier</strong> (pour partager la progression).</li>';
+  out += '      <li>Cliquez sur <strong>Démarrer la MEP</strong> puis sur <strong>Étape terminée</strong> à chaque fin d\'étape (sauvegarde automatique).</li>';
+  out += '      <li>Utilisez <strong>Sauvegarder progression</strong> / <strong>Charger progression</strong> pour le fichier partagé.</li>';
+  out += '      <li>Une fois terminé, un compte rendu sera automatiquement généré dans le dossier partagé.</li>';
+  out += '      <li><strong>Réinitialiser progression</strong> remet tout à zéro (local + partagé si connecté).</li>';
+  out += '    </ol>';
+  out += '  </div></article>\n';
+  out += '  <div class="grid">\n';
+  out += '    <article class="card"><div class="hd">Nouveaux fix installés</div><div class="bd">'+fixesHtml+'</div></article>\n';
+  out += '    <article class="card"><div class="hd">Éléments à dupliquer (LMCOPA)</div><div class="bd">'+dupHtml+'</div></article>\n';
+  out += '  </div>\n';
+
+  // carte Paramétrage (pleine largeur, sous la grid)
+  out += '  <article class="card" style="margin-top:12px"><div class="hd">Paramétrage</div><div class="bd">'+paramsHtml+'</div></article>\n';
+
+  out += '  <div class="row" style="margin-top:16px"><button class="btn btn-primary" id="btn_start">Démarrer la MEP</button><button class="btn" id="btn_reset" style="margin-left:8px">Réinitialiser progression</button></div>\n';
+  out += '</section>\n';
+  out += stepPages + '\n';
+  out += '<section class="page" data-step="done" hidden><article class="card"><div class="hd">MEP terminée 🎉</div><div class="bd"><p>Toutes les étapes sont marquées comme terminées.</p><p class="small muted">Cliquez sur le bouton ci-dessous pour générer automatiquement un compte rendu complet de la MEP dans votre dossier partagé.</p><div class="row"><button class="btn btn-primary" id="btn_generate_report">Générer le compte rendu</button><button class="btn" id="btn_reset" style="margin-left:8px">Réinitialiser la progression</button></div></div></article></section>\n';
+  // Pied de page discret pour la traçabilité (impression incluse)
+  out += '<div class="export-footer muted" style="margin-top:16px;font-size:12px;color:#6b7280">';
+  out += 'Généré: '+escHtml(genAt)+' — Titre: '+escHtml(title||'MEP');
+  out += '</div>\n';
+  out += '</main>\n';
+  out += '<scr'+'ipt>\n'+js+'</scr'+'ipt>\n';
+  out += '</body>\n</html>';
+  return out;
+}
+
+/* ===== Export (écriture dossier partagé si connecté)
+   Déclenché par le bouton "Télécharger le fichier MEP" du générateur.
+   Étapes:
+   1) Valide les champs indispensables
+   2) Construit le HTML final via buildHtml
+   3) Écrit le fichier dans le dossier si connecté, sinon télécharge
+*/
+async function exportHtml(){
+  try{
+    const payload = {
+      title: $('#glb_title').value.trim(),
+      sub: $('#glb_sub').value.trim(),
+      newFixes: NEW_FIXES,
+      dup: DUP.filter(x=>x.checked).map(x=>x.label),
+      steps: STEPS,
+      params: PARAMS
+    };
+    // Validation
+    let ok = true;
+    const titleEl = $('#glb_title');
+    const errT = $('#err_title');
+    if(!payload.title){ ok=false; titleEl?.classList.add('invalid','empty'); if(errT) errT.style.display='block'; }
+    else { titleEl?.classList.remove('invalid'); if(errT) errT.style.display='none'; }
+    const errP = $('#err_params'); if(errP) errP.style.display = PARAMS.length? 'none':'block'; if(!PARAMS.length) ok=false;
+    const errF = $('#err_fix'); if(errF) errF.style.display = NEW_FIXES.length? 'none':'block'; if(!NEW_FIXES.length) ok=false;
+    const errS = $('#err_steps'); if(errS) errS.style.display = STEPS.length? 'none':'block'; if(!STEPS.length) ok=false;
+    if(!ok){ setStatus('Complète les champs requis.'); return; }
+    const html = buildHtml(payload);
+    const name = ((payload.title || 'MEP').replace(/[^\p{L}\p{N}_\-\. ]+/gu,'').replace(/\s+/g,'_')).slice(0,80)+'.html';
+    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+
+    // Si un dossier est connecté et autorisé, on écrit dedans
+    if (DIR_HANDLE && await verifyPerm(DIR_HANDLE,'readwrite')) {
+      const fileHandle = await DIR_HANDLE.getFileHandle(name, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      setStatus('Fichier déposé dans le dossier partagé ✅');
+      return;
+    }
+
+    // Fallback téléchargement
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href:url, download:name, rel:'noopener' });
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    setStatus('Fichier téléchargé 💾');
+  }catch(err){
+    console.error(err);
+    setStatus('Erreur export : ' + (err?.message || 'inconnue'));
+  }
+}
+
+/* ===== Wire UI (listeners)
+   Branche tous les boutons et champs de l'interface générateur:
+   - Ajout vidage des listes
+   - Import Markdown
+   - Connexion dossier
+   - Export HTML
+   - Marquage visuel "vide/rempli" des champs
+*/
+function wireUi(){
+  // Fixes
+  $('#nf_add')?.addEventListener('click', (e)=>{ e.preventDefault();
+    const fixEl=$('#nf_input'), titleEl=$('#nf_title');
+    const fix = fixEl.value.trim(); const title = titleEl.value.trim();
+    if(!fix) return; NEW_FIXES.push({fix, title}); $('#nf_input').value=''; $('#nf_title').value=''; renderNewFixes();
+    fixEl.classList.add('empty'); fixEl.classList.remove('filled');
+    titleEl.classList.add('empty'); titleEl.classList.remove('filled');
+  });
+  $('#nf_add_bulk')?.addEventListener('click', (e)=>{ e.preventDefault();
+    const lines = ($('#nf_bulk').value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!lines.length) return;
+    lines.forEach(l=> NEW_FIXES.push({fix:l, title:''}));
+    $('#nf_bulk').value=''; renderNewFixes();
+  });
+  $('#nf_clear')?.addEventListener('click', (e)=>{ e.preventDefault(); NEW_FIXES = []; renderNewFixes(); });
+
+  // Paramétrage
+  $('#pm_add')?.addEventListener('click', (e)=>{ e.preventDefault();
+    const fixEl=$('#pm_fix'), linkEl=$('#pm_link');
+    const fix = fixEl.value.trim();
+    const link = linkEl.value.trim();
+    if(!fix && !link) return;
+    PARAMS.push({fix, link});
+    $('#pm_fix').value=''; $('#pm_link').value='';
+    fixEl.classList.add('empty'); fixEl.classList.remove('filled');
+    linkEl.classList.add('empty'); linkEl.classList.remove('filled');
+    renderParams();
+  });
+  $('#pm_clear')?.addEventListener('click', (e)=>{ e.preventDefault(); PARAMS = []; renderParams(); });
+
+  // Étapes
+  $('#st_add')?.addEventListener('click', (e)=>{ e.preventDefault();
+    const titleEl=$('#st_title'), cmdsEl=$('#st_cmds');
+    const title = titleEl.value.trim(); const cmds = cmdsEl.value.trim();
+    if(!title && !cmds) return;
+    STEPS.push({title, cmds}); $('#st_title').value=''; $('#st_cmds').value=''; renderSteps();
+    titleEl.classList.add('empty'); titleEl.classList.remove('filled');
+    cmdsEl.classList.add('empty'); cmdsEl.classList.remove('filled');
+  });
+
+  // Import Markdown
+  $('#st_import_md')?.addEventListener('click', (e)=>{ e.preventDefault(); $('#st_import_input').click(); });
+  $('#st_import_input')?.addEventListener('change', async (e)=>{
+    const f = e.target.files?.[0]; if(!f) return;
+    try{
+      const text = await f.text();
+      const blocks = parseMarkdownToSteps(text);
+      if(!blocks.length){ setStatus('Aucun bloc ## trouvé dans le Markdown.'); return; }
+      blocks.forEach(b => STEPS.push({title:b.title, cmds:b.cmds}));
+      renderSteps(); setStatus(`${blocks.length} étape(s) importée(s) depuis le Markdown`);
+      e.target.value=''; // reset
+    }catch(err){ setStatus('Erreur import Markdown'); }
+  });
+
+  // Dup toolbar
+  $('#dup_preset')?.addEventListener('click', (e)=>{ e.preventDefault(); DUP.forEach(x=> x.checked = !!x.used); renderDup(); });
+  $('#dup_all')?.addEventListener('click', (e)=>{ e.preventDefault(); DUP.forEach(x=> x.checked = true); renderDup(); });
+  $('#dup_none')?.addEventListener('click', (e)=>{ e.preventDefault(); DUP.forEach(x=> x.checked = false); renderDup(); });
+
+  // Dossier partagé
+  $('#btn_bind_dir')?.addEventListener('click', (e)=>{ e.preventDefault(); bindDirectory(); });
+
+  // Thème (persisté localStorage)
+  $('#btn_theme')?.addEventListener('click', (e)=>{ e.preventDefault();
+    document.body.classList.toggle('dark');
+    const dark = document.body.classList.contains('dark');
+    try{ localStorage.setItem('mep_theme', dark? 'dark':'light'); }catch(_){ }
+    $('#btn_theme').textContent = dark? 'Mode clair' : 'Mode sombre';
+  });
+
+  // Export
+  $('#btn_export')?.addEventListener('click', (e)=>{ e.preventDefault(); exportHtml(); });
+
+  // Marquage dynamique empty/filled
+  document.querySelectorAll('.input, .textarea').forEach(el=>{
+    const update=()=>{
+      const v=(el.value||'').trim();
+      if(v){ el.classList.add('filled'); el.classList.remove('empty'); }
+      else { el.classList.add('empty'); el.classList.remove('filled'); }
+    };
+    el.addEventListener('input', update);
+    el.addEventListener('blur', update);
+    update();
+  });
+}
+
+/* ===== init =====
+   Point d'entrée côté générateur:
+   - Nettoie un ancien état
+   - Réinitialise les tableaux
+   - Affiche les listes
+   - Branche les actions
+   - Restaure le dossier partagé si autorisé
+*/
+async function init(){
+  try{ localStorage.removeItem('mep_builder_state_v3'); }catch(e){}
+  NEW_FIXES = [];
+  DUP = JSON.parse(JSON.stringify(DUP_DEFAULT));
+  STEPS = [];
+  PARAMS = [];
+  const t = $('#glb_title'); if(t){ t.value = ''; t.classList.add('empty'); }
+  const s = $('#glb_sub'); if(s){ s.value = ''; s.classList.add('empty'); }
+  renderNewFixes(); renderParams(); renderDup(); renderSteps();
+  wireUi();
+  // Restaurer thème
+  try{
+    const t = localStorage.getItem('mep_theme');
+    if(t === 'dark'){ document.body.classList.add('dark'); const b=$('#btn_theme'); if(b) b.textContent='Mode clair'; }
+  }catch(_){ }
+  await restoreDirectoryIfPossible();
+}
+init();
+</script>
+</body>
+<script>
+(function(){
+  // Délégation de clics: un seul écouteur pour toutes les listes
+  function onGlobalClick(e){
+    const btn = e.target.closest('button[data-action]');
+    if(!btn) return;
+    const action = btn.dataset.action;
+    const idx = Number(btn.dataset.i);
+    const wrap = btn.closest('#nf_list, #pm_list, #steps');
+
+    if(!wrap) return;
+
+    // Nouveaux fixs: suppression d'une ligne de la table
+    if(wrap.id === 'nf_list' && action === 'del'){
+      if(!Number.isNaN(idx) && idx >= 0 && idx < NEW_FIXES.length){
+        NEW_FIXES.splice(idx, 1);
+        renderNewFixes();
+      }
+      return;
+    }
+
+    // Paramétrage: suppression d'une ligne de la table
+    if(wrap.id === 'pm_list' && action === 'del'){
+      if(!Number.isNaN(idx) && idx >= 0 && idx < PARAMS.length){
+        PARAMS.splice(idx, 1);
+        renderParams();
+      }
+      return;
+    }
+
+    // Étapes: réordonner (haut/bas) ou supprimer une étape
+    if(wrap.id === 'steps'){
+      if(Number.isNaN(idx)) return;
+      if(action === 'del'){
+        if(idx >= 0 && idx < STEPS.length){ STEPS.splice(idx,1); renderSteps(); }
+      }else if(action === 'up' && idx > 0){
+        [STEPS[idx-1], STEPS[idx]] = [STEPS[idx], STEPS[idx-1]]; renderSteps();
+      }else if(action === 'down' && idx < STEPS.length - 1){
+        [STEPS[idx+1], STEPS[idx]] = [STEPS[idx], STEPS[idx+1]]; renderSteps();
+      }
+      return;
+    }
+  }
+
+  // Attach once
+  document.addEventListener('click', onGlobalClick, false);
+})();
+</script>
